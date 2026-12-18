@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cinderfall Arena — a card battler duel</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --gold:#f2c14e; --ink:#f5ead2; --panel:#1d1830; --line:#4a3f78; }
+  body { font-family: Georgia, "Times New Roman", serif; color: var(--ink);
+    background: radial-gradient(1100px 620px at 50% -8%, #4a2358 0%, #241a3e 46%, #120e22 100%);
+    min-height: 100vh; overflow-x: hidden; user-select: none; }
+  #app { max-width: 1280px; margin: 0 auto; padding: 8px 12px; display: grid;
+    grid-template-columns: 1fr 238px; gap: 10px; }
+  header { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; }
+  h1.logo { font-size: 30px; letter-spacing: 3px; color: var(--gold);
+    text-shadow: 0 2px 0 #7a4b12, 0 4px 14px rgba(0,0,0,.6); }
+  h1.logo small { display:block; font-size:12px; letter-spacing:4px; color:#cbb8ff; }
+  .spacer { flex: 1; }
+  button { font: inherit; cursor: pointer; border: 2px solid var(--line); color: var(--ink);
+    background: linear-gradient(#342a5e,#241c44); border-radius: 10px; padding: 7px 14px; font-weight: bold; }
+  button:hover { border-color: var(--gold); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: linear-gradient(#ffb347,#e06a1b); color: #2a1400; border-color: #ffd28a;
+    font-size: 17px; padding: 10px 22px; box-shadow: 0 4px 0 #8a3d08, 0 8px 18px rgba(0,0,0,.5); }
+  button.primary:active { transform: translateY(3px); box-shadow: 0 1px 0 #8a3d08; }
+  button.glow { animation: pulse 1s infinite alternate; }
+  @keyframes pulse { from { box-shadow: 0 0 4px #ffb347; } to { box-shadow: 0 0 22px #ffb347; } }
+  #table { background: radial-gradient(700px 340px at 50% 50%, #3d2c63, #211842 72%);
+    border: 3px solid var(--line); border-radius: 18px; padding: 8px 12px;
+    box-shadow: inset 0 0 60px rgba(0,0,0,.55), 0 10px 30px rgba(0,0,0,.5); }
+  .heroRow { display: flex; align-items: center; gap: 12px; min-height: 52px; }
+  .portrait { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 30px; border: 3px solid var(--gold); background: radial-gradient(circle at 35% 30%, #6b4fae, #2a1e52);
+    box-shadow: 0 4px 12px rgba(0,0,0,.6); position: relative; }
+  .portrait.targetable { cursor: crosshair; animation: pulse .7s infinite alternate; }
+  .heroName { font-size: 19px; font-weight: bold; }
+  .life { font-size: 22px; font-weight: bold; color: #ff8f8f; }
+  .life.low { color: #ff4d4d; animation: pulse .6s infinite alternate; }
+  .mana { font-size: 16px; color: #8fd0ff; letter-spacing: 2px; }
+  .deckInfo { color: #b7a8e0; font-size: 14px; }
+  .board { display: flex; gap: 10px; justify-content: center; align-items: center;
+    min-height: 132px; padding: 4px 0;
+    background: radial-gradient(420px 90px at 50% 50%, rgba(242,193,78,.10), transparent 70%); }
+  .board:empty::after { content: "— empty board —"; color: #7d6fb3; font-style: italic; }
+  .hand { display: flex; gap: 8px; justify-content: center; min-height: 122px; padding-top: 4px; }
+  .card { width: 96px; height: 132px; border-radius: 10px; padding: 5px 6px; position: relative;
+    border: 3px solid; display: flex; flex-direction: column; color: #fff8ea;
+    box-shadow: 0 6px 14px rgba(0,0,0,.55); transition: transform .16s, box-shadow .16s; flex: none; }
+  .card .cost { position: absolute; top: -9px; left: -9px; width: 30px; height: 30px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #9fdcff, #1c6fd6); border: 2px solid #dff2ff;
+    display: grid; place-items: center; font-weight: bold; font-size: 17px; z-index: 2; }
+  .card .art { font-size: 31px; text-align: center; line-height: 1.15; text-shadow: 0 3px 8px rgba(0,0,0,.7); }
+  .card .name { font-size: 12.5px; font-weight: bold; text-align: center; line-height: 1.05; min-height: 26px; }
+  .card .suit { text-align: center; font-size: 11px; letter-spacing: 1px; opacity: .95; }
+  .card .text { font-size: 9.5px; text-align: center; line-height: 1.1; flex: 1; overflow: hidden; }
+  .card .kw { font-size: 10.5px; font-weight: bold; text-align: center; color: var(--gold); }
+  .card .stats { display: flex; justify-content: space-between; font-size: 17px; line-height:1; font-weight: bold; }
+  .card .atk { color: #ffd28a; } .card .hp { color: #ff9d9d; }
+  .card .hp.hurt { color: #ff4d4d; }
+  .hand .card { height: 118px; }
+  .hand .card.playable { cursor: pointer; }
+  .hand .card.playable:hover, .hand .card.selected { transform: translateY(-16px) scale(1.07);
+    box-shadow: 0 16px 26px rgba(0,0,0,.65), 0 0 16px rgba(242,193,78,.75); z-index: 3; }
+  .hand .card.unplayable { filter: saturate(.45) brightness(.75); }
+  .board .card { width: 92px; height: 122px; }
+  .board .card.ready { cursor: pointer; box-shadow: 0 6px 14px rgba(0,0,0,.55), 0 0 14px rgba(120,255,160,.8); }
+  .board .card.selected { transform: translateY(-8px) scale(1.06); outline: 3px solid #7dff9a; }
+  .board .card.targetable { cursor: crosshair; outline: 3px dashed #ff6b6b; }
+  .board .card.sleepy { filter: saturate(.6) brightness(.85); }
+  .cardBack { width: 58px; height: 76px; border-radius: 8px; flex: none;
+    background: repeating-linear-gradient(45deg,#3a2a6e 0 8px,#2c2054 8px 16px);
+    border: 3px solid var(--gold); display: grid; place-items: center; font-size: 28px; color: var(--gold);
+    box-shadow: 0 5px 10px rgba(0,0,0,.5); }
+  .foeHand { display: flex; gap: 6px; justify-content: center; min-height: 80px; align-items: flex-start; }
+  #centerBar { display: flex; align-items: center; gap: 12px; padding: 4px 2px;
+    border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  #banner { font-size: 19px; font-weight: bold; color: var(--gold); min-height: 24px; }
+  #hint { color: #cbb8ff; font-size: 14.5px; }
+  aside { background: var(--panel); border: 2px solid var(--line); border-radius: 14px; padding: 10px;
+    display: flex; flex-direction: column; gap: 8px; max-height: calc(100vh - 90px); }
+  aside h2 { font-size: 15px; letter-spacing: 2px; color: var(--gold); }
+  #log { overflow-y: auto; font-size: 13px; line-height: 1.45; flex: 1; min-height: 120px; }
+  #log div { padding: 2px 0; border-bottom: 1px dotted #3a3160; }
+  .keys { font-size: 12.5px; color: #b7a8e0; line-height: 1.6; }
+  kbd { background: #342a5e; border: 1px solid var(--line); border-bottom-width: 3px;
+    border-radius: 5px; padding: 0 5px; font-family: inherit; }
+  .overlay { position: fixed; inset: 0; background: rgba(10,7,24,.82); display: none;
+    place-items: center; z-index: 20; padding: 16px; }
+  .overlay.show { display: grid; }
+  .sheet { background: linear-gradient(#2b2150,#1a1436); border: 3px solid var(--gold); border-radius: 20px;
+    padding: 24px 30px; max-width: 880px; width: 100%; text-align: center;
+    box-shadow: 0 24px 60px rgba(0,0,0,.7); max-height: 94vh; overflow-y: auto; }
+  .sheet h2 { font-size: 44px; letter-spacing: 4px; color: var(--gold); text-shadow: 0 3px 0 #7a4b12; }
+  .sheet .sub { color: #cbb8ff; margin: 6px 0 14px; font-size: 16px; }
+  .pickRow { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin: 12px 0; }
+  .heroPick { width: 240px; padding: 14px; border-radius: 14px; border: 3px solid var(--line);
+    background: #241c44; cursor: pointer; text-align: center; }
+  .heroPick:hover, .heroPick.sel { border-color: var(--gold); transform: translateY(-3px); }
+  .heroPick .glyph { font-size: 52px; }
+  .heroPick b { font-size: 18px; display: block; margin: 4px 0; }
+  .heroPick p { font-size: 13.5px; color: #d8ccff; line-height: 1.4; }
+  .draftPick .card { width: 128px; height: 176px; cursor: pointer; }
+  .draftPick .card:hover { transform: translateY(-10px) scale(1.05); }
+  .draftPick .card .name { font-size: 15px; } .draftPick .card .text { font-size: 12px; }
+  .diffRow button.sel { border-color: var(--gold); background: linear-gradient(#6b4fae,#46337e); }
+  .statsGrid { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; margin: 16px 0; }
+  .statsGrid div { background: #241c44; border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+  .statsGrid b { font-size: 28px; color: var(--gold); display: block; }
+  .floater { position: fixed; font-size: 30px; font-weight: bold; pointer-events: none; z-index: 30;
+    text-shadow: 0 2px 6px #000; animation: floatUp 1.1s ease-out forwards; }
+  @keyframes floatUp { to { transform: translateY(-64px); opacity: 0; } }
+  .shake { animation: shake .35s; }
+  @keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+  @media (max-width: 900px) { #app { grid-template-columns: 1fr; } aside { max-height: 220px; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1 class="logo">CINDERFALL ARENA<small>A CARD BATTLER DUEL · DRAFT · SURGE · HERO POWERS</small></h1>
+    <div class="spacer"></div>
+    <button id="codexBtn">📖 Codex</button>
+    <button id="soundBtn">🔊 Sound</button>
+    <button id="newBtn">↻ New duel</button>
+  </header>
+  <main id="table" aria-label="Duel table">
+    <div class="foeHand" id="foeHand"></div>
+    <div class="heroRow" id="foeHero"></div>
+    <div class="board" id="foeBoard"></div>
+    <div id="centerBar">
+      <div><div id="banner">Welcome to the Arena</div><div id="hint"></div></div>
+      <div class="spacer"></div>
+      <button id="powerBtn">Hero power</button>
+      <button id="endBtn" class="primary">End turn ➤</button>
+    </div>
+    <div class="board" id="yourBoard"></div>
+    <div class="heroRow" id="yourHero"></div>
+    <div class="hand" id="yourHand"></div>
+  </main>
+  <aside>
+    <h2>DUEL LOG</h2>
+    <div id="log"></div>
+    <div class="keys">
+      <b>How to play:</b> click a glowing card to play it, click a ready
+      creature then a target to attack. Guard must be attacked first.<br>
+      <kbd>1</kbd>–<kbd>9</kbd> play card · <kbd>P</kbd> hero power ·
+      <kbd>Space</kbd> end turn · <kbd>Esc</kbd> cancel
+    </div>
+  </aside>
+</div>
+
+<div class="overlay" id="titleOverlay"><div class="sheet">
+  <h2>⚔ CINDERFALL ARENA ⚔</h2>
+  <p class="sub">Draft your opening card, command five suits of creatures and spells,
+    spend your hero power every turn, and ride the Last Ember surge back from the brink.
+    Morvain, the Ash Tyrant, awaits — reduce him from 30 life to 0.</p>
+  <div class="pickRow" id="heroPicks"></div>
+  <div class="diffRow" id="diffRow">
+    Difficulty:
+    <button data-diff="squire">Squire</button>
+    <button data-diff="knight" class="sel">Knight</button>
+    <button data-diff="tyrant">Tyrant</button>
+  </div>
+  <div id="draftZone"></div>
+  <p style="margin-top:14px"><button id="startBtn" class="primary">Draft my opening card ➤</button></p>
+</div></div>
+
+<div class="overlay" id="endOverlay"><div class="sheet">
+  <h2 id="endTitle">VICTORY</h2>
+  <p class="sub" id="endSub"></p>
+  <div class="statsGrid" id="endStats"></div>
+  <button id="rematchBtn" class="primary">Rematch ↻</button>
+  <button id="titleBtn">Change hero</button>
+</div></div>
+
+<div class="overlay" id="codexOverlay"><div class="sheet">
+  <h2 style="font-size:32px">📖 CODEX</h2>
+  <p class="sub" id="codexBody" style="text-align:left"></p>
+  <button id="codexClose" class="primary">Back to the duel</button>
+</div></div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
